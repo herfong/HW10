@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1132950 -HW10</title>
+    <style>
+        :root {
+            --board-bg: #2e8b57;
+            --board-border: #1e5c39;
+            --cell-size: 60px; /* Base size, responsive later */
+            --black-piece: #1a1a1a;
+            --white-piece: #f0f0f0;
+            --highlight: rgba(0, 0, 0, 0.2);
+            --bg-color: #f4f4f9;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .controls {
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        select, button {
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #45a049;
+            transform: translateY(-2px);
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .score-box {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .score-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            border: 1px solid #ccc;
+        }
+        .score-indicator.black { background: var(--black-piece); }
+        .score-indicator.white { background: var(--white-piece); }
+
+        .active-turn {
+            border: 2px solid #4CAF50;
+            background-color: #e8f5e9;
+        }
+
+        /* Game Board Styles */
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            background-color: var(--board-bg);
+            border: 8px solid var(--board-border);
+            border-radius: 4px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            width: fit-content;
+        }
+
+        .cell {
+            width: var(--cell-size);
+            height: var(--cell-size);
+            border: 1px solid rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .cell:hover {
+            background-color: rgba(255,255,255,0.1);
+        }
+
+        /* The Piece (Disc) */
+        .piece {
+            width: 80%;
+            height: 80%;
+            border-radius: 50%;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+            transition: transform 0.4s ease-in-out, background-color 0.2s;
+            transform-style: preserve-3d;
+        }
+
+        .piece.black { background-color: var(--black-piece); }
+        .piece.white { background-color: var(--white-piece); }
+
+        /* Animation for flipping */
+        .piece.flipping {
+            transform: rotateY(180deg);
+        }
+
+        /* Valid Move Indicator */
+        .valid-move::after {
+            content: '';
+            width: 20%;
+            height: 20%;
+            background-color: rgba(0,0,0,0.3);
+            border-radius: 50%;
+            position: absolute;
+        }
+        
+        .valid-move:hover::after {
+            background-color: rgba(0,0,0,0.6);
+            width: 30%;
+            height: 30%;
+            transition: all 0.2s;
+        }
+
+        #status-msg {
+            margin-top: 15px;
+            font-size: 1.1rem;
+            color: #555;
+            min-height: 1.5em;
+        }
+
+        /* Mobile Responsive */
+        @media (max-width: 600px) {
+            :root {
+                --cell-size: 11vw; /* Scale with screen width on mobile */
+            }
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>黑白棋 (Othello)</h1>
+    
+    <div class="controls">
+        <div>
+            <label for="difficulty">電腦難度：</label>
+            <select id="difficulty">
+                <option value="basic">基本棋力 (HW規則)</option>
+                <option value="advanced" selected>進階棋力 (AI 加強版)</option>
+            </select>
+        </div>
+        <button onclick="initGame()">重新開始遊戲</button>
+    </div>
+
+    <div class="scoreboard">
+        <div class="score-box" id="score-box-black">
+            <span class="score-indicator black"></span>
+            <span>玩家 (黑): <span id="score-black">2</span></span>
+        </div>
+        <div class="score-box" id="score-box-white">
+            <span class="score-indicator white"></span>
+            <span>電腦 (白): <span id="score-white">2</span></span>
+        </div>
+    </div>
+
+    <div id="game-board"></div>
+    <div id="status-msg">請執黑棋先手</div>
+
+    <script>
+    /**
+     * 1132950 - HW10 Othello Logic (Fixed Version)
+     */
+    
+    const BOARD_SIZE = 8;
+    const BLACK = 1; // User
+    const WHITE = 2; // Computer
+    const EMPTY = 0;
+
+    let board = [];
+    let currentPlayer = BLACK;
+    let gameActive = true;
+    let validMoves = [];
+
+    // Directions for checking neighbors (Row, Col)
+    const DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],           [0, 1],
+        [1, -1],  [1, 0],  [1, 1]
+    ];
+
+    // Weight matrix for Advanced AI
+    const WEIGHTS = [
+        [100, -20, 10,  5,  5, 10, -20, 100],
+        [-20, -50, -2, -2, -2, -2, -50, -20],
+        [ 10,  -2, -1, -1, -1, -1,  -2,  10],
+        [  5,  -2, -1, -1, -1, -1,  -2,   5],
+        [  5,  -2, -1, -1, -1, -1,  -2,   5],
+        [ 10,  -2, -1, -1, -1, -1,  -2,  10],
+        [-20, -50, -2, -2, -2, -2, -50, -20],
+        [100, -20, 10,  5,  5, 10, -20, 100]
+    ];
+
+    function initGame() {
+        board = Array(BOARD_SIZE).fill().map(() => Array(BOARD_SIZE).fill(EMPTY));
+        
+        const mid = BOARD_SIZE / 2;
+        board[mid-1][mid-1] = WHITE;
+        board[mid-1][mid] = BLACK;
+        board[mid][mid-1] = BLACK;
+        board[mid][mid] = WHITE;
+
+        currentPlayer = BLACK; 
+        gameActive = true;
+        
+        renderBoard();
+        updateScore();
+        updateTurnIndicator();
+        prepareNextTurn();
+    }
+
+    function renderBoard() {
+        const boardEl = document.getElementById('game-board');
+        boardEl.innerHTML = '';
+        
+        // 計算當前玩家的合法步數
+        validMoves = getValidMoves(board, currentPlayer);
+
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.dataset.row = r;
+                cell.dataset.col = c;
+
+                if (board[r][c] !== EMPTY) {
+                    const piece = document.createElement('div');
+                    piece.className = `piece ${board[r][c] === BLACK ? 'black' : 'white'}`;
+                    cell.appendChild(piece);
+                } else if (gameActive && currentPlayer === BLACK && isValidMoveIndex(r, c)) {
+                    // 只有當前是玩家回合，且是合法步數時，才加入點擊事件與樣式
+                    cell.className += ' valid-move';
+                    cell.onclick = () => handleUserMove(r, c);
+                }
+
+                boardEl.appendChild(cell);
+            }
+        }
+    }
+
+    function isValidMoveIndex(r, c) {
+        return validMoves.some(m => m.r === r && m.c === c);
+    }
+
+    function getValidMoves(currentBoard, player) {
+        let moves = [];
+        for (let r = 0; r < BOARD_SIZE; r++) {
+            for (let c = 0; c < BOARD_SIZE; c++) {
+                if (currentBoard[r][c] === EMPTY) {
+                    let flipped = getFlippedPieces(currentBoard, r, c, player);
+                    if (flipped.length > 0) {
+                        moves.push({ r, c, flippedCount: flipped.length, flippedArr: flipped });
+                    }
+                }
+            }
+        }
+        return moves;
+    }
+
+    function getFlippedPieces(currentBoard, r, c, player) {
+        let flipped = [];
+        let opponent = player === BLACK ? WHITE : BLACK;
+
+        DIRECTIONS.forEach(dir => {
+            let dr = dir[0], dc = dir[1];
+            let rCheck = r + dr, cCheck = c + dc;
+            let tempFlipped = [];
+
+            while (rCheck >= 0 && rCheck < BOARD_SIZE && cCheck >= 0 && cCheck < BOARD_SIZE && currentBoard[rCheck][cCheck] === opponent) {
+                tempFlipped.push({ r: rCheck, c: cCheck });
+                rCheck += dr;
+                cCheck += dc;
+            }
+
+            if (rCheck >= 0 && rCheck < BOARD_SIZE && cCheck >= 0 && cCheck < BOARD_SIZE && currentBoard[rCheck][cCheck] === player && tempFlipped.length > 0) {
+                flipped.push(...tempFlipped);
+            }
+        });
+        return flipped;
+    }
+
+    function executeMove(r, c, player) {
+        let flipped = getFlippedPieces(board, r, c, player);
+        board[r][c] = player;
+        flipped.forEach(pos => {
+            board[pos.r][pos.c] = player;
+        });
+    }
+
+    // --- Game Flow Control (修正重點區) ---
+
+    function handleUserMove(r, c) {
+        if (!gameActive || currentPlayer !== BLACK) return;
+
+        // 1. 執行移動
+        executeMove(r, c, BLACK);
+        
+        // 2. 更新分數
+        updateScore();
+        
+        // 3. 切換到電腦 (重要：先切換再畫圖，這樣畫圖時才不會顯示黑棋的提示點)
+        currentPlayer = WHITE;
+        updateTurnIndicator();
+
+        // 4. 重新畫圖 (此時是白棋回合，畫面變乾淨)
+        renderBoard(); 
+        
+        // 5. 準備下一回合
+        prepareNextTurn();
+    }
+
+    function makeComputerMove() {
+        if (!gameActive) return;
+
+        const difficulty = document.getElementById('difficulty').value;
+        const moves = getValidMoves(board, WHITE);
+
+        if (moves.length > 0) {
+            let selectedMove;
+            if (difficulty === 'basic') {
+                selectedMove = getBasicAIMove(moves);
+            } else {
+                selectedMove = getAdvancedAIMove(moves);
+            }
+            // 1. 執行移動
+            executeMove(selectedMove.r, selectedMove.c, WHITE);
+            updateScore();
+        }
+
+        // 2. 切換回玩家 (重要：先切換為黑棋，renderBoard 才會生成點擊事件)
+        currentPlayer = BLACK;
+        updateTurnIndicator();
+
+        // 3. 重新畫圖 (此時是黑棋回合，合法提示點會出現)
+        renderBoard();
+
+        // 4. 準備下一回合
+        prepareNextTurn();
+    }
+
+    function prepareNextTurn() {
+        // 檢查當前玩家是否有步可走
+        let moves = getValidMoves(board, currentPlayer);
+        
+        if (moves.length === 0) {
+            // 當前玩家無步可走
+            let opponent = currentPlayer === BLACK ? WHITE : BLACK;
+            let opponentMoves = getValidMoves(board, opponent);
+            
+            if (opponentMoves.length === 0) {
+                endGame();
+                return;
+            } else {
+                // PASS 機制
+                document.getElementById('status-msg').innerText = 
+                    `${currentPlayer === BLACK ? "玩家" : "電腦"} 無處可下，PASS!`;
+                
+                // 切換回合
+                currentPlayer = opponent;
+                updateTurnIndicator();
+                
+                // 如果 PASS 給電腦，觸發電腦下棋
+                if (currentPlayer === WHITE) {
+                    setTimeout(makeComputerMove, 1500);
+                } else {
+                    // 如果 PASS 給玩家，必須重畫以顯示玩家提示
+                    renderBoard();
+                    document.getElementById('status-msg').innerText = "輪到玩家 (黑棋)";
+                }
+                return;
+            }
+        }
+
+        // 正常流程
+        if (currentPlayer === WHITE) {
+            document.getElementById('status-msg').innerText = "電腦思考中...";
+            setTimeout(makeComputerMove, 800);
+        } else {
+            document.getElementById('status-msg').innerText = "輪到玩家 (黑棋)";
+        }
+    }
+
+    // --- AI Logic ---
+
+    function getBasicAIMove(moves) {
+        const corners = moves.filter(m => (m.r===0||m.r===7) && (m.c===0||m.c===7));
+        if (corners.length > 0) return corners[0];
+
+        const safeMoves = moves.filter(m => !isBadZone(m.r, m.c));
+        let candidateList = safeMoves.length > 0 ? safeMoves : moves;
+
+        const randomIndex = Math.floor(Math.random() * candidateList.length);
+        return candidateList[randomIndex];
+    }
+
+    function isBadZone(r, c) {
+        if ((r <= 1 || r >= 6) && (c <= 1 || c >= 6)) {
+            if ((r===0||r===7) && (c===0||c===7)) return false; 
+            return true; 
+        }
+        return false;
+    }
+
+    function getAdvancedAIMove(moves) {
+        let bestScore = -Infinity;
+        let bestMove = moves[0];
+
+        moves.forEach(move => {
+            let score = WEIGHTS[move.r][move.c];
+            
+            let tempBoard = JSON.parse(JSON.stringify(board));
+            let flipped = getFlippedPieces(tempBoard, move.r, move.c, WHITE);
+            tempBoard[move.r][move.c] = WHITE;
+            flipped.forEach(p => tempBoard[p.r][p.c] = WHITE);
+
+            let opponentMoves = getValidMoves(tempBoard, BLACK);
+            let opponentCanTakeCorner = opponentMoves.some(m => (m.r===0||m.r===7) && (m.c===0||m.c===7));
+
+            if (opponentCanTakeCorner) {
+                score -= 200; 
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = move;
+            }
+        });
+
+        return bestMove;
+    }
+
+    // --- UI Helpers ---
+
+    function updateScore() {
+        let blackScore = 0;
+        let whiteScore = 0;
+        for(let r=0; r<BOARD_SIZE; r++) {
+            for(let c=0; c<BOARD_SIZE; c++) {
+                if (board[r][c] === BLACK) blackScore++;
+                if (board[r][c] === WHITE) whiteScore++;
+            }
+        }
+        document.getElementById('score-black').innerText = blackScore;
+        document.getElementById('score-white').innerText = whiteScore;
+        return { black: blackScore, white: whiteScore };
+    }
+
+    function updateTurnIndicator() {
+        const blackBox = document.getElementById('score-box-black');
+        const whiteBox = document.getElementById('score-box-white');
+        
+        if (currentPlayer === BLACK) {
+            blackBox.classList.add('active-turn');
+            whiteBox.classList.remove('active-turn');
+        } else {
+            whiteBox.classList.add('active-turn');
+            blackBox.classList.remove('active-turn');
+        }
+    }
+
+    function endGame() {
+        gameActive = false;
+        let scores = updateScore();
+        let msg = "";
+        if (scores.black > scores.white) msg = "恭喜！你獲勝了！ 🎉";
+        else if (scores.white > scores.black) msg = "電腦獲勝，再接再厲！ 🤖";
+        else msg = "平局！ 🤝";
+        
+        document.getElementById('status-msg').innerHTML = `<strong style="color: #d32f2f; font-size: 1.3rem;">${msg}</strong>`;
+        
+        document.getElementById('score-box-black').classList.remove('active-turn');
+        document.getElementById('score-box-white').classList.remove('active-turn');
+    }
+
+    initGame();
+
+    </script>
+</body>
+</html>
